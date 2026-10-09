@@ -34,6 +34,10 @@ desktop.ini
 .env
 .env.*
 
+# Secrets / TLS key material (never commit)
+certs/*_key.pem
+*.pem.key
+
 # Project outputs / data
 *.log
 *.pcap
