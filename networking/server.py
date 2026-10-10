@@ -65,6 +65,7 @@ def main():
     while True:
         data, src = udp.recieve()
         print(f"[udp] Received from {src}: {len(data)}B")
+        udp.send(data, src)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 import tkinter as tk
 import queue
-import input
+import user_interface.input as input
 
 class InputHandler:
     def __init__(self,root):
@@ -22,9 +22,4 @@ class InputHandler:
         if not self.event_queue.empty():
             print(self.event_queue.get().to_json())
         self.root.after(100,self.print_queue)
-
-
-if __name__ == '__main__':
-    input_handler = InputHandler
-
 
