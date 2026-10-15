@@ -7,6 +7,7 @@ HOST = "127.0.0.1"
 TCP_PORT = 7012
 UDP_PORT = 7013
 UDP_CHUNK_SIZE = 4096
+FRAME_SIZE = (720, 500)
 TARGET_FPS = 30
 FRAME_DELAY = 1 / TARGET_FPS
 
@@ -22,7 +23,7 @@ def send_udp(frame_chunks):
 
 
 def main():
-    frame_stream = screen_capture.capture_frame()
+    frame_stream = screen_capture.capture_frame(size=FRAME_SIZE)
     for frame_number, frame in enumerate(frame_stream):
         chunks = screen_capture.split_frame(frame,UDP_CHUNK_SIZE,frame_number)
         send_udp(chunks)

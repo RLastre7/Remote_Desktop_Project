@@ -6,12 +6,15 @@ from PIL import Image
 
 FRAME_HEADER = struct.Struct("!IHH")
 
-def capture_frame(capturing:bool = True):
+def capture_frame(capturing:bool = True, size:tuple[int, int] | None = None):
     with mss.MSS() as sct:
         monitor = sct.monitors[1]
         while capturing:
             img = sct.grab(monitor)
-            yield Image.frombytes("RGB", img.size, img.rgb)
+            frame = Image.frombytes("RGB", img.size, img.rgb)
+            if size is not None:
+                frame = frame.resize(size, Image.Resampling.BILINEAR)
+            yield frame
 
 def split_frame(frame:Image.Image, max_size:int, frame_number:int) -> list[bytes]:
     buffer = io.BytesIO()

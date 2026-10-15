@@ -25,7 +25,6 @@ class VideoPlayer:
     def play_video(self):
         frame = self.get_next_frame()
         if frame is not None:
-            frame = frame.resize((self.width, self.height))
 
             # Convert PIL Image -> Tkinter-compatible image
             photo = ImageTk.PhotoImage(frame)
