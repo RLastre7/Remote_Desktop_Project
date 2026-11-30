@@ -5,7 +5,7 @@ import string
 import threading
 import time
 import tkinter as tk
-from queue import Queue
+from queue import Queue, Empty
 import user_interface.video_player as video_player
 import user_interface.theme as theme
 import user_interface.screen_capture as screen_capture
@@ -24,10 +24,12 @@ FRAME_DELAY = client.FRAME_DELAY
 ROOM_CODE_LENGTH = 4
 
 preview_frames = Queue(maxsize=1)
+input_log_queue = Queue()
 sharing_enabled = threading.Event()
 remote_control_enabled = False
 share_status_label = None
 users_label = None
+input_log_text = None
 room_users = []
 host = None
 host_resolution = FRAME_SIZE
@@ -71,10 +73,34 @@ def translate_input(raw):
     translated = dict(raw)
     if raw.get('type') == 'click':
         x, y = raw.get('data', (0, 0))
+        source_size = raw.get('preview_size') or preview_size
         translated['data'] = (
-            round(x / preview_size[0] * host_resolution[0]),
-            round(y / preview_size[1] * host_resolution[1]))
+            max(0, min(host_resolution[0] - 1,
+                       round(x / source_size[0] * host_resolution[0]))),
+            max(0, min(host_resolution[1] - 1,
+                       round(y / source_size[1] * host_resolution[1]))))
     return translated
+
+def log_input(message):
+    input_log_queue.put(f"[{time.strftime('%H:%M:%S')}] {message}\n")
+
+
+def poll_input_log(root):
+    while True:
+        try:
+            message = input_log_queue.get_nowait()
+        except Empty:
+            break
+        if input_log_text is None:
+            continue
+        input_log_text.configure(state='normal')
+        input_log_text.insert(tk.END, message)
+        if int(input_log_text.index('end-1c').split('.')[0]) > 200:
+            input_log_text.delete('1.0', '2.0')
+        input_log_text.see(tk.END)
+        input_log_text.configure(state='disabled')
+    root.after(100, lambda: poll_input_log(root))
+
 
 def handle_input(raw):
     global last_input
@@ -82,15 +108,20 @@ def handle_input(raw):
     last_input = translated
     translated_inputs.append(translated)
     print(f"[input] received {translated}")
+    log_input(f"received {translated}")
     if not remote_control_enabled:
         print('[input] ignored: remote control is disabled')
+        log_input('ignored: remote control is disabled')
         return
     input_executor.execute(translated)
+    log_input(f"executed {translated}")
 
 def listen_to_server():
     while host is not None:
         try:
             message = client.receive_json(host.tcp_socket)
+        except socket.timeout:
+            continue
         except (OSError, ConnectionError, json.JSONDecodeError):
             break
         if message.get('type') == 'room_users':
@@ -103,8 +134,8 @@ def fit_size(source, available):
     return (max(1, int(source[0] * scale)), max(1, int(source[1] * scale)))
 
 def add_preview(content, title, img_queue, show_share_status=False,
-                show_fps=False, show_users=False):
-    global share_status_label, users_label, preview_size
+                show_fps=False, show_users=False, show_input_log=False):
+    global share_status_label, users_label, input_log_text, preview_size
     fps_label = None
     if show_users:
         users_card = theme.card(content, padx=12, pady=10)
@@ -114,6 +145,21 @@ def add_preview(content, title, img_queue, show_share_status=False,
         users_label = theme.label(users_card, 'None', size=11)
         users_label.pack(anchor='w')
         set_room_users(room_users)
+
+    if show_input_log:
+        log_card = theme.card(content, padx=12, pady=10)
+        log_card.place(relx=1.0, rely=0.5, anchor='e', x=-12)
+        theme.label(log_card, 'INPUT LOG', size=10, weight='bold',
+                    color=theme.MUTED).pack(anchor='w', pady=(0, 8))
+        log_frame = theme.frame(log_card)
+        log_frame.pack(fill=tk.BOTH, expand=True)
+        input_log_text = theme.text(log_frame, state='disabled', width=26,
+                                    height=16)
+        scrollbar = tk.Scrollbar(log_frame, command=input_log_text.yview)
+        input_log_text.configure(yscrollcommand=scrollbar.set)
+        scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
+        input_log_text.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        content.after(100, lambda: poll_input_log(content))
 
     preview_card = theme.card(content, padx=12, pady=10)
     preview_card.place(relx=0.5, rely=0.5, anchor='center')
@@ -132,7 +178,9 @@ def add_preview(content, title, img_queue, show_share_status=False,
 
     content.update_idletasks()
     width, height = content.winfo_width(), content.winfo_height()
-    display_size = (fit_size(FRAME_SIZE, (width - 24, height - 48))
+    side_margin = (240 if show_users else 0) + (260 if show_input_log else 0)
+    available_width = max(200, width - 24 - side_margin)
+    display_size = (fit_size(FRAME_SIZE, (available_width, height - 48))
                     if width > 1 and height > 1 else FRAME_SIZE)
     preview_size = display_size
 

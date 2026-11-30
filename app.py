@@ -39,7 +39,7 @@ def host_room(root, menu, bottom_controls, code_box, content):
     root.player = host_client.add_preview(content, 'Live preview',
                                           host_client.preview_frames,
                                           show_share_status=True, show_fps=True,
-                                          show_users=True)
+                                          show_users=True, show_input_log=True)
 
 
 def join_room(root, menu, bottom_controls, content):

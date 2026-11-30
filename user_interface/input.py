@@ -4,6 +4,7 @@ import json
 class InputType(Enum):
     key_press = 1
     click = 2
+    scroll = 3
 
 class Input:
     def __init__(self,type:InputType,data):

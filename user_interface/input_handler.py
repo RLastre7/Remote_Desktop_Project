@@ -7,6 +7,9 @@ class InputHandler:
         self.root: tk.TK = root
         self.widget = widget if widget is not None else root
         self.widget.bind("<Button-1>", self.on_click)
+        self.widget.bind("<MouseWheel>", self.on_scroll)
+        self.widget.bind("<Button-4>", lambda event: self.on_scroll(event, 120))
+        self.widget.bind("<Button-5>", lambda event: self.on_scroll(event, -120))
         self.root.bind("<Key>", self.on_key)
         self.event_queue: queue.Queue[input.Input] = queue.Queue()
         self.send = send
@@ -19,6 +22,11 @@ class InputHandler:
     def on_key(self, event) -> None:
         key = input.Input(input.InputType.key_press, event.keysym)
         self.event_queue.put(key)
+
+    def on_scroll(self, event, delta=None) -> None:
+        amount = delta if delta is not None else getattr(event, 'delta', 0)
+        scroll = input.Input(input.InputType.scroll, amount)
+        self.event_queue.put(scroll)
 
     def dispatch_queue(self):
         while not self.event_queue.empty():

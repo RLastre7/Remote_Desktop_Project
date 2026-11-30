@@ -109,6 +109,7 @@ class Server:
         with self.lock:
             hosts = [host for host in self.hosts
                      if host.room_code == room_code]
+        self.log(f"[input] {room_code} -> {len(hosts)} host(s): {payload}")
         for host in hosts:
             try:
                 host.send_json({'type': 'input', 'input': payload})

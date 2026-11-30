@@ -73,6 +73,7 @@ class AgentClient(Client):
 
 def connect_to_server(role, client_class, room_code, use_udp=False):
     tcp_socket = socket.create_connection((SERVER_HOST, SERVER_TCP_PORT), timeout=2)
+    tcp_socket.settimeout(None)
     udp_socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM) if use_udp else None
     client = client_class(get_local_ip(), room_code=room_code,
                           tcp_socket=tcp_socket, udp_socket=udp_socket)

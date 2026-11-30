@@ -8,6 +8,7 @@ else:
 
 MOUSEEVENTF_LEFTDOWN = 0x0002
 MOUSEEVENTF_LEFTUP = 0x0004
+MOUSEEVENTF_WHEEL = 0x0800
 KEYEVENTF_KEYUP = 0x0002
 
 KEY_MAP = {
@@ -81,6 +82,13 @@ def execute(event):
         user32.mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0)
         user32.mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0)
         print(f'[input] executed click at ({x}, {y})')
+    elif event_type == 'scroll':
+        try:
+            amount = int(data)
+        except (TypeError, ValueError):
+            return
+        user32.mouse_event(MOUSEEVENTF_WHEEL, 0, 0, amount, 0)
+        print(f'[input] executed scroll {amount}')
     elif event_type == 'key_press':
         key = virtual_key(data)
         if key is None:

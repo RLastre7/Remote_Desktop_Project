@@ -26,6 +26,7 @@ def send_input(event):
         print('[input] ignored: no active agent')
         return
     payload = event.to_dict()
+    payload['preview_size'] = tuple(host_client.preview_size)
     try:
         agent.send_json({'type': 'input', 'input': payload})
         print(f"[input] sent {payload}")
