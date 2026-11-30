@@ -36,6 +36,7 @@ def host_room(root, menu, bottom_controls, code_box, content):
     code = host_client.start_host()
     host_client.show_room_code(code_box, code)
     host_client.show_host_controls(root, bottom_controls)
+    root.update_idletasks()
     root.player = host_client.add_preview(content, 'Live preview',
                                           host_client.preview_frames,
                                           show_share_status=True, show_fps=True,
@@ -67,10 +68,11 @@ def join_room(root, menu, bottom_controls, content):
             return
         prompt.destroy()
         expand_window(root)
+        agent_client.show_agent_controls(root, bottom_controls)
+        root.update_idletasks()
         root.player = agent_client.add_preview(content, 'Remote screen',
                                                agent_client.complete_frames)
         agent_client.bind_input(root)
-        agent_client.show_agent_controls(root, bottom_controls)
 
     theme.button(prompt, 'Join', join, primary=True).pack()
     code_entry.focus_set()
