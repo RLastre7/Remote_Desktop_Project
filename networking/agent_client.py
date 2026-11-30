@@ -23,9 +23,12 @@ def connect_to_agent(code):
 
 def send_input(event):
     if agent is None:
+        print('[input] ignored: no active agent')
         return
+    payload = event.to_dict()
     try:
-        agent.send_json({'type': 'input', 'input': event.to_dict()})
+        agent.send_json({'type': 'input', 'input': payload})
+        print(f"[input] sent {payload}")
     except OSError as exc:
         print(f"[tcp] could not send input: {exc}")
 

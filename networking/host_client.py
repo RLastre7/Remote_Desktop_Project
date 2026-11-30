@@ -81,8 +81,11 @@ def handle_input(raw):
     translated = translate_input(raw)
     last_input = translated
     translated_inputs.append(translated)
-    if remote_control_enabled:
-        input_executor.execute(translated)
+    print(f"[input] received {translated}")
+    if not remote_control_enabled:
+        print('[input] ignored: remote control is disabled')
+        return
+    input_executor.execute(translated)
 
 def listen_to_server():
     while host is not None:
@@ -226,6 +229,7 @@ def toggle_share(button):
 def set_remote_control(enabled, button):
     global remote_control_enabled
     remote_control_enabled = enabled
+    print(f"[control] remote control {'enabled' if enabled else 'disabled'}")
     if enabled:
         button.configure(text='Allow Remote Control (ON)', bg=theme.ACCENT,
                          activebackground=theme.ACCENT_HOVER)

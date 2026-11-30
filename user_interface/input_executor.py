@@ -64,7 +64,10 @@ def virtual_key(keysym):
 
 
 def execute(event):
-    if user32 is None or not isinstance(event, dict):
+    if user32 is None:
+        print('[input] execution unavailable on this platform')
+        return
+    if not isinstance(event, dict):
         return
     event_type = event.get('type')
     data = event.get('data')
@@ -77,9 +80,11 @@ def execute(event):
         user32.SetCursorPos(x, y)
         user32.mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0)
         user32.mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0)
+        print(f'[input] executed click at ({x}, {y})')
     elif event_type == 'key_press':
         key = virtual_key(data)
         if key is None:
             return
         user32.keybd_event(key, 0, 0, 0)
         user32.keybd_event(key, 0, KEYEVENTF_KEYUP, 0)
+        print(f'[input] executed key 0x{key:02X}')
