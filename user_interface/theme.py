@@ -36,19 +36,25 @@ def entry(parent, **kwargs):
                     insertbackground=TEXT, relief='flat', bd=0,
                     font=(FONT, 12), **kwargs)
 
-def button(parent, text, command, primary=False, **kwargs):
+def text(parent, **kwargs):
+    return tk.Text(parent, bg=SURFACE_ALT, fg=TEXT, insertbackground=TEXT,
+                   relief='flat', bd=0, font=(FONT, 10), wrap='word', **kwargs)
+
+def button(parent, text, command, primary=False, danger=False, **kwargs):
     width = kwargs.pop('width', 20)
     pady = kwargs.pop('pady', 8)
+    bg = ERROR if danger else ACCENT if primary else SURFACE_ALT
+    hover = ERROR if danger else ACCENT_HOVER if primary else SURFACE_HOVER
     return tk.Button(
         parent,
         text=text,
         command=command,
         width=width,
         pady=pady,
-        font=(FONT, 11, 'bold' if primary else 'normal'),
-        bg=ACCENT if primary else SURFACE_ALT,
+        font=(FONT, 11, 'bold' if primary or danger else 'normal'),
+        bg=bg,
         fg=TEXT,
-        activebackground=ACCENT_HOVER if primary else SURFACE_HOVER,
+        activebackground=hover,
         activeforeground=TEXT,
         relief='flat',
         bd=0,

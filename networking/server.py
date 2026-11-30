@@ -1,9 +1,12 @@
 import json
 import socket
 import threading
+import tkinter as tk
+from queue import Queue
 
 import networking.packets as packets
 from networking.client import AgentClient, HostClient
+from user_interface.server_ui import ServerUI
 
 HOST = '127.0.0.1'
 TCP_PORT = 7012
@@ -31,6 +34,8 @@ class Server:
         self.clients = []
         self.hosts = []
         self.agents = []
+        self.lock = threading.Lock()
+        self.log_queue = Queue()
         self.running = threading.Event()
         self.running.set()
         self.threads = []
@@ -48,60 +53,79 @@ class Server:
         self.threads = [
             threading.Thread(target=self.accept_clients, daemon=True),
             threading.Thread(target=self.udp_loop, daemon=True),
-            threading.Thread(target=self.console_loop, daemon=True),
         ]
-        print(f"[tcp] listening on {self.tcp_address}")
-        print(f"[udp] listening on {self.udp_address}")
+        self.log(f"[tcp] listening on {self.tcp_address}")
+        self.log(f"[udp] listening on {self.udp_address}")
         for thread in self.threads:
             thread.start()
-        for thread in self.threads:
-            thread.join()
+        ServerUI(tk.Tk(), self).run()
+
+    def log(self, message):
+        self.log_queue.put(message)
+
+    def room_codes(self):
+        with self.lock:
+            return sorted({host.room_code for host in self.hosts})
+
+    def room_details(self, room_code):
+        with self.lock:
+            hosts = [host for host in self.hosts
+                     if host.room_code == room_code]
+            clients = [client for client in self.clients
+                       if client.room_code == room_code]
+            host = hosts[0] if hosts else None
+            return {
+                'host': {
+                    'ip': host.ip,
+                    'allow_remote_control': host.allow_remote_control,
+                    'sharing_screen': host.sharing_screen,
+                } if host is not None else None,
+                'clients': tuple((client.ip,
+                                  'host' if isinstance(client, HostClient)
+                                  else 'agent') for client in clients),
+            }
 
     def room_users(self, room_code):
-        return [client.ip for client in self.clients
-                if client.room_code == room_code]
+        with self.lock:
+            return [client.ip for client in self.clients
+                    if client.room_code == room_code]
 
     def update_room_users(self, room_code):
         users = self.room_users(room_code)
-        for host in list(self.hosts):
-            if host.room_code == room_code:
-                host.users = users
-                try:
-                    host.send_json({'type': 'room_users', 'users': users})
-                except OSError:
-                    pass
+        with self.lock:
+            hosts = [host for host in self.hosts
+                     if host.room_code == room_code]
+        for host in hosts:
+            host.users = users
+            try:
+                host.send_json({'type': 'room_users', 'users': users})
+            except OSError:
+                pass
 
     def forward_input(self, room_code, payload):
-        for host in list(self.hosts):
-            if host.room_code == room_code:
-                try:
-                    host.send_json({'type': 'input', 'input': payload})
-                except OSError:
-                    pass
-
-    def console_loop(self):
-        while self.running.is_set():
+        with self.lock:
+            hosts = [host for host in self.hosts
+                     if host.room_code == room_code]
+        for host in hosts:
             try:
-                command = input('server> ').strip().lower()
-            except (EOFError, KeyboardInterrupt):
-                self.shutdown()
-                break
-            if command in ('quit', 'exit'):
-                self.shutdown()
-                break
+                host.send_json({'type': 'input', 'input': payload})
+            except OSError:
+                pass
 
     def shutdown(self):
         if not self.running.is_set():
             return
         self.running.clear()
-        for client in list(self.clients):
+        with self.lock:
+            clients = list(self.clients)
+            self.clients.clear()
+            self.hosts.clear()
+            self.agents.clear()
+        for client in clients:
             client.close()
-        self.clients.clear()
-        self.hosts.clear()
-        self.agents.clear()
         self.tcp_socket.close()
         self.udp_socket.socket.close()
-        print('[server] shut down')
+        self.log('[server] shut down')
 
     def accept_clients(self):
         while self.running.is_set():
@@ -120,35 +144,50 @@ class Server:
         try:
             message = json.loads(packets.recieve_packet(client_socket).decode())
             if message.get('type') == 'check_code':
-                taken = any(host.room_code == message.get('room_code')
-                            for host in self.hosts)
+                checked_code = message.get('room_code')
+                with self.lock:
+                    taken = any(host.room_code == checked_code
+                                for host in self.hosts)
                 client_socket.sendall(packets.encode_json(json.dumps({
                     'type': 'code_taken' if taken else 'code_available'})))
+                self.log(f"[tcp] {addr[0]} checked {checked_code}: "
+                         f"{'taken' if taken else 'available'}")
                 return
             if message.get('type') == 'host':
                 room_code = message.get('room_code')
-                if any(host.room_code == room_code for host in self.hosts):
+                with self.lock:
+                    taken = any(host.room_code == room_code
+                                for host in self.hosts)
+                if taken:
                     client_socket.sendall(packets.encode_json(json.dumps({
                         'type': 'error', 'code': 'ERR_CODE_EXISTS'})))
+                    self.log(f"[tcp] {addr[0]} rejected: ERR_CODE_EXISTS")
                     return
                 client = HostClient(addr[0], room_code,
                                     tcp_socket=client_socket)
-                self.hosts.append(client)
+                with self.lock:
+                    self.hosts.append(client)
                 client.send_json({'type': 'join_ok', 'room_code': room_code})
             else:
                 room_code = message.get('room_code')
-                if not any(host.room_code == room_code for host in self.hosts):
+                with self.lock:
+                    found = any(host.room_code == room_code
+                                for host in self.hosts)
+                if not found:
                     client_socket.sendall(packets.encode_json(json.dumps({
                         'type': 'error', 'code': 'ERR_ROOM_NOT_FOUND'})))
+                    self.log(f"[tcp] {addr[0]} rejected: ERR_ROOM_NOT_FOUND")
                     return
                 client = AgentClient(addr[0], room_code,
                                      tcp_socket=client_socket)
-                self.agents.append(client)
+                with self.lock:
+                    self.agents.append(client)
                 client.send_json({'type': 'join_ok', 'room_code': room_code})
-            self.clients.append(client)
+            with self.lock:
+                self.clients.append(client)
             room_code = client.room_code
-            print(f"[{message.get('type')}] {client.ip} registered "
-                  f"({message.get('room_code')})")
+            self.log(f"[{message.get('type')}] {client.ip} registered "
+                     f"({room_code})")
             self.update_room_users(room_code)
 
             while True:
@@ -160,17 +199,18 @@ class Server:
                         client.sharing_screen = update['sharing_screen']
                 if update.get('type') == 'input' and isinstance(client, AgentClient):
                     self.forward_input(client.room_code, update.get('input'))
-                print(f"[tcp] {client.ip}: {update}")
+                self.log(f"[tcp] {client.ip} -> {update}")
         except (ConnectionResetError, ConnectionError, OSError,
                 json.JSONDecodeError) as exc:
-            print(f"[tcp] {addr} disconnected: {exc}")
+            self.log(f"[tcp] {addr} disconnected: {exc}")
         finally:
-            if client is not None and client in self.clients:
-                self.clients.remove(client)
-                if client in self.hosts:
-                    self.hosts.remove(client)
-                if client in self.agents:
-                    self.agents.remove(client)
+            with self.lock:
+                if client is not None and client in self.clients:
+                    self.clients.remove(client)
+                    if client in self.hosts:
+                        self.hosts.remove(client)
+                    if client in self.agents:
+                        self.agents.remove(client)
             client_socket.close()
             if self.running.is_set() and room_code is not None:
                 self.update_room_users(room_code)
@@ -179,7 +219,7 @@ class Server:
         while self.running.is_set():
             try:
                 data, src = self.udp_socket.recieve()
-                print(f"[udp] Received from {src}: {len(data)}B")
+                self.log(f"[udp] {src[0]}:{src[1]} -> {len(data)}B echoed")
                 self.udp_socket.send(data, src)
             except socket.timeout:
                 continue

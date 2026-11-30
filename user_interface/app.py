@@ -3,6 +3,13 @@ import user_interface.theme as theme
 import networking.host_client as host_client
 import networking.agent_client as agent_client
 
+MENU_GEOMETRY = '480x320'
+ROOM_GEOMETRY = '1280x720'
+
+def expand_window(root):
+    root.geometry(ROOM_GEOMETRY)
+    root.update_idletasks()
+
 def build_layout(root):
     header = theme.frame(root, height=64)
     header.pack(side=tk.TOP, fill=tk.X)
@@ -22,6 +29,7 @@ def build_layout(root):
 
 def host_room(root, menu, bottom_controls, code_box, content):
     menu.destroy()
+    expand_window(root)
     code = host_client.start_host()
     host_client.show_room_code(code_box, code)
     host_client.show_host_controls(root, bottom_controls)
@@ -32,8 +40,6 @@ def host_room(root, menu, bottom_controls, code_box, content):
 
 def join_room(root, menu, bottom_controls, content):
     menu.destroy()
-    root.player = agent_client.add_preview(content, 'Remote screen',
-                                           agent_client.complete_frames)
 
     prompt = theme.card(content, padx=28, pady=24)
     prompt.place(relx=0.5, rely=0.5, anchor='center')
@@ -56,6 +62,9 @@ def join_room(root, menu, bottom_controls, content):
             error_label.configure(text=agent_client.last_error)
             return
         prompt.destroy()
+        expand_window(root)
+        root.player = agent_client.add_preview(content, 'Remote screen',
+                                               agent_client.complete_frames)
         agent_client.show_agent_controls(root, bottom_controls)
 
     theme.button(prompt, 'Join', join, primary=True).pack()
@@ -75,7 +84,7 @@ def show_menu(root, bottom_controls, content, code_box):
 
 if __name__ == '__main__':
     root = tk.Tk()
-    root.geometry('1280x720')
+    root.geometry(MENU_GEOMETRY)
     root.resizable(False, False)
     theme.style_window(root)
     code_box, bottom_controls, content = build_layout(root)

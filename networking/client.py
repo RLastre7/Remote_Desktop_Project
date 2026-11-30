@@ -32,10 +32,14 @@ class Client:
             self.tcp_socket.sendall(packets.encode_json(json.dumps(message)))
 
     def close(self):
-        if self.tcp_socket is not None:
-            self.tcp_socket.close()
-        if self.udp_socket is not None:
-            self.udp_socket.close()
+        for sock in (self.tcp_socket, self.udp_socket):
+            if sock is None:
+                continue
+            try:
+                sock.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+            sock.close()
 
 
 class HostClient(Client):
