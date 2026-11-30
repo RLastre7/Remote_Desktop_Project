@@ -10,12 +10,14 @@ class Input:
         self.type = type.name
         self.data = data
 
-    def to_json(self):
-        data = {
+    def to_dict(self):
+        return {
             "type" : self.type,
             "data" : self.data
         }
-        return json.dumps(data)
+
+    def to_json(self):
+        return json.dumps(self.to_dict())
 
 
 if __name__ == '__main__':

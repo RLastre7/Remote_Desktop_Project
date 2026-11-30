@@ -45,3 +45,4 @@ certs/*_key.pem
 out/
 output/
 screenshots/
+*.txt

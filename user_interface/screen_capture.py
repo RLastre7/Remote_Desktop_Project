@@ -6,6 +6,11 @@ from PIL import Image
 
 FRAME_HEADER = struct.Struct("!IHH")
 
+def get_screen_size():
+    with mss.MSS() as sct:
+        monitor = sct.monitors[1]
+        return monitor['width'], monitor['height']
+
 def capture_frame(capturing:bool = True, size:tuple[int, int] | None = None):
     with mss.MSS() as sct:
         monitor = sct.monitors[1]
