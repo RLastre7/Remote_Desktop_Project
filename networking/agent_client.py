@@ -49,14 +49,17 @@ def start_agent(root, code):
                      args=(received_packets,), daemon=True).start()
     threading.Thread(target=client.reassemble_frames,
                      args=(received_packets, complete_frames), daemon=True).start()
+    return agent
+
+def bind_input(root):
     player = getattr(root, 'player', None)
     widget = getattr(player, 'label', None)
     root.input_handler = input_handler.InputHandler(root, widget=widget,
-                                                   send=send_input)
-    return agent
+                                                    send=send_input)
 
 def add_preview(content, title, img_queue):
     return host_client.add_preview(content, title, img_queue)
+
 
 def leave_room(root):
     global agent

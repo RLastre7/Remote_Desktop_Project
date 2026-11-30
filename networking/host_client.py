@@ -9,6 +9,7 @@ from queue import Queue
 import user_interface.video_player as video_player
 import user_interface.theme as theme
 import user_interface.screen_capture as screen_capture
+import user_interface.input_executor as input_executor
 from networking import client
 from networking.client import HostClient, JoinError
 
@@ -80,6 +81,8 @@ def handle_input(raw):
     translated = translate_input(raw)
     last_input = translated
     translated_inputs.append(translated)
+    if remote_control_enabled:
+        input_executor.execute(translated)
 
 def listen_to_server():
     while host is not None:

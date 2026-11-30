@@ -9,7 +9,7 @@ ROOM_GEOMETRY = '1280x720'
 
 def expand_window(root):
     root.geometry(ROOM_GEOMETRY)
-    root.update_idletasks()
+    root.update()
 
 
 def build_layout(root):
@@ -69,6 +69,7 @@ def join_room(root, menu, bottom_controls, content):
         expand_window(root)
         root.player = agent_client.add_preview(content, 'Remote screen',
                                                agent_client.complete_frames)
+        agent_client.bind_input(root)
         agent_client.show_agent_controls(root, bottom_controls)
 
     theme.button(prompt, 'Join', join, primary=True).pack()
