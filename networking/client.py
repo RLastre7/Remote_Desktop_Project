@@ -5,14 +5,27 @@ from queue import Queue, Full, Empty
 import networking.packets as packets
 import user_interface.screen_capture as screen_capture
 
-SERVER_HOST = '127.0.0.1'
+SERVER_HOST = '192.168.1.131'
 SERVER_TCP_PORT = 7012
-UDP_HOST = '127.0.0.1'
+UDP_HOST = SERVER_HOST
 UDP_PORT = 7013
+AGENT_UDP_PORT = UDP_PORT + 1
 UDP_CHUNK_SIZE = 4096
 FRAME_SIZE = (720, 500)
 TARGET_FPS = 30
 FRAME_DELAY = 1 / TARGET_FPS
+
+
+def get_local_ip():
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.connect(('8.8.8.8', 80))
+            return sock.getsockname()[0]
+    except OSError:
+        try:
+            return socket.gethostbyname(socket.gethostname())
+        except OSError:
+            return SERVER_HOST
 
 
 class JoinError(Exception):
@@ -58,12 +71,6 @@ class AgentClient(Client):
         self.room_code = room_code
 
 
-def get_local_ip():
-    try:
-        return socket.gethostbyname(socket.gethostname())
-    except OSError:
-        return SERVER_HOST
-
 def connect_to_server(role, client_class, room_code, use_udp=False):
     tcp_socket = socket.create_connection((SERVER_HOST, SERVER_TCP_PORT), timeout=2)
     udp_socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM) if use_udp else None
@@ -96,7 +103,8 @@ def put_newest(q, item):
 
 def collect_udp(received_packets):
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    sock.bind((UDP_HOST, UDP_PORT))
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    sock.bind(('', AGENT_UDP_PORT))
     while True:
         data, addr = sock.recvfrom(UDP_CHUNK_SIZE)
         received_packets.put(data)

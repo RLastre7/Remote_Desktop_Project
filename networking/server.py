@@ -5,10 +5,10 @@ import tkinter as tk
 from queue import Queue
 
 import networking.packets as packets
-from networking.client import AgentClient, HostClient
+from networking.client import (AgentClient, HostClient, AGENT_UDP_PORT,
+                               get_local_ip)
 from user_interface.server_ui import ServerUI
 
-HOST = '127.0.0.1'
 TCP_PORT = 7012
 UDP_PORT = 7013
 
@@ -28,9 +28,11 @@ class UDPSocket:
 
 
 class Server:
-    def __init__(self, tcp_address=(HOST, TCP_PORT), udp_address=(HOST, UDP_PORT)):
-        self.tcp_address = tcp_address
-        self.udp_address = udp_address
+    def __init__(self, tcp_address=None, udp_address=None):
+        server_ip = get_local_ip()
+        self.tcp_address = tcp_address or (server_ip, TCP_PORT)
+        self.udp_address = udp_address or (server_ip, UDP_PORT)
+        self.ip_address = self.tcp_address[0]
         self.clients = []
         self.hosts = []
         self.agents = []
@@ -42,10 +44,10 @@ class Server:
 
         self.tcp_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         self.tcp_socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        self.tcp_socket.bind(tcp_address)
+        self.tcp_socket.bind(self.tcp_address)
         self.tcp_socket.listen()
         self.tcp_socket.settimeout(0.5)
-        self.udp_socket = UDPSocket(udp_address)
+        self.udp_socket = UDPSocket(self.udp_address)
         self.udp_socket.socket.settimeout(0.5)
 
     def start(self):
@@ -54,6 +56,7 @@ class Server:
             threading.Thread(target=self.accept_clients, daemon=True),
             threading.Thread(target=self.udp_loop, daemon=True),
         ]
+        self.log(f"[server] ip {self.ip_address}")
         self.log(f"[tcp] listening on {self.tcp_address}")
         self.log(f"[udp] listening on {self.udp_address}")
         for thread in self.threads:
@@ -219,8 +222,15 @@ class Server:
         while self.running.is_set():
             try:
                 data, src = self.udp_socket.recieve()
-                self.log(f"[udp] {src[0]}:{src[1]} -> {len(data)}B echoed")
-                self.udp_socket.send(data, src)
+                with self.lock:
+                    room_code = next((host.room_code for host in self.hosts
+                                      if host.ip == src[0]), None)
+                    targets = list({agent.ip for agent in self.agents
+                                    if agent.room_code == room_code})
+                for ip in targets:
+                    self.udp_socket.send(data, (ip, AGENT_UDP_PORT))
+                self.log(f"[udp] {src[0]}:{src[1]} -> room {room_code} "
+                         f"agents {len(targets)} ({len(data)}B)")
             except socket.timeout:
                 continue
             except OSError:

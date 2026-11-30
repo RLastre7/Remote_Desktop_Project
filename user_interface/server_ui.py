@@ -24,6 +24,8 @@ class ServerUI:
         header.pack(side=tk.TOP, fill=tk.X)
         theme.label(header, 'Server Monitor', size=15, weight='bold').pack(
             side=tk.LEFT, padx=20)
+        theme.label(header, f"IP {self.server.ip_address}", size=10,
+                    color=theme.MUTED).pack(side=tk.RIGHT, padx=20)
 
         body = theme.frame(self.root)
         body.pack(fill=tk.BOTH, expand=True, padx=16, pady=16)

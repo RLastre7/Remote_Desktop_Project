@@ -20,7 +20,7 @@ UDP_CHUNK_SIZE = client.UDP_CHUNK_SIZE
 FRAME_SIZE = client.FRAME_SIZE
 TARGET_FPS = client.TARGET_FPS
 FRAME_DELAY = client.FRAME_DELAY
-ROOM_CODE_LENGTH = 8
+ROOM_CODE_LENGTH = 4
 
 preview_frames = Queue(maxsize=1)
 sharing_enabled = threading.Event()
