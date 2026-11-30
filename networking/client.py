@@ -5,7 +5,7 @@ from queue import Queue, Full, Empty
 import networking.packets as packets
 import user_interface.screen_capture as screen_capture
 
-SERVER_HOST = '192.168.1.131'
+SERVER_HOST = '192.168.1.150'
 SERVER_TCP_PORT = 7012
 UDP_HOST = SERVER_HOST
 UDP_PORT = 7013
